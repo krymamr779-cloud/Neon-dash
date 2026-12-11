@@ -157,8 +157,9 @@ const AURAS=[
   {id:'tomoe',n:'Tomoe Ring',c:'#ff4a4a',p:1100},{id:'wings',n:'Angel Wings',c:'#e8f4ff',p:1300},
 ];
 
-// Every cosmetic can be unlocked with coins OR rewarded ads. The two rarest skins require two completed ads.
-SKINS.forEach((item,i)=>{ item.ad=true; item.ads=(i===32||i===33)?2:1; });
+// Every cosmetic can be unlocked with coins OR one optional rewarded ad.
+// Never chain multiple rewarded ads for a single cosmetic.
+SKINS.forEach(item=>{ item.ad=true; item.ads=1; });
 TRAILS.forEach(item=>{ item.ad=true; item.ads=1; });
 AURAS.forEach(item=>{ item.ad=true; item.ads=1; });
 const adKey=(kind,i)=>kind+':'+i;
@@ -168,7 +169,7 @@ const A=[{id:'t30',t:'Survive 30 seconds',s:'bestTime',g:30,r:20},{id:'t90',t:'S
 {id:'cb',t:'Chain 20 coins in a row',s:'maxCombo',g:20,r:60},{id:'n25',t:'25 close calls',s:'near',g:25,r:40},{id:'r10',t:'Play 10 runs',s:'runs',g:10,r:30},{id:'p10',t:'Grab 10 power-ups',s:'pups',g:10,r:40},{id:'b5',t:'Use 5 bombs',s:'bombs',g:5,r:50},{id:'sk8',t:'Own 8 skins',s:'skins',g:8,r:80}];
 const M=[{t:'Collect 60 coins',s:'coins',g:60,r:30},{t:'Play 3 runs',s:'runs',g:3,r:25},{t:'Get 8 close calls',s:'near',g:8,r:30},{t:'Grab 3 power-ups',s:'pups',g:3,r:30},{t:'Chain 12 coins in a row',s:'maxCombo',g:12,r:40},{t:'Use a bomb',s:'bombs',g:1,r:25}];
 const KEY='neon_dash_save_v3';
-const DEF={coins:0,best:0,played:false,skin:0,trail:0,aura:0,owned:[0],adOwned:[],adProgress:{},ownedTrails:[0],ownedAuras:[0],stats:{},ach:[],daily:null,set:{sfx:true,music:true,shake:true},up:{speed:0,health:0,magnet:0,coinValue:0,shield:0,recover:0,combo:0}};
+const DEF={coins:0,best:0,played:false,skin:0,trail:0,aura:0,owned:[0],adOwned:[],adProgress:{},rewardedNextAt:0,ownedTrails:[0],ownedAuras:[0],stats:{},ach:[],daily:null,set:{sfx:true,music:true,shake:true},up:{speed:0,health:0,magnet:0,coinValue:0,shield:0,recover:0,combo:0}};
 const fresh=()=>JSON.parse(JSON.stringify(DEF));
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s)return fresh();const merged={...DEF,...s,set:{...DEF.set,...(s.set||{})},up:{...DEF.up,...(s.up||{})},stats:{...DEF.stats,...(s.stats||{})}};
 if(!Array.isArray(merged.owned)||!merged.owned.length)merged.owned=[0];
@@ -184,10 +185,16 @@ return merged}catch(e){return fresh()}}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
 let cgReady=false,adMute=false,adBusy=false;
+const REWARDED_COOLDOWN_MS=120000;
 async function crazyInit(){try{if(window.CrazyGames?.SDK){window.CrazyGames.SDK.game.loadingStart();await window.CrazyGames.SDK.init();cgReady=true;window.CrazyGames.SDK.game.loadingStop();}}catch(e){console.warn('CrazyGames SDK unavailable; local play remains enabled.',e)}}
 const cg=()=>cgReady?window.CrazyGames.SDK:null;
 const pStart=()=>{try{cg()?.game.gameplayStart()}catch(e){}},pStop=()=>{try{cg()?.game.gameplayStop()}catch(e){}};
-async function pRewarded(){const sdk=cg();if(!sdk||adBusy)return false;adBusy=true;return await new Promise(resolve=>{let settled=false;const done=v=>{if(settled)return;settled=true;adMute=false;adBusy=false;resolve(v)};try{sdk.ad.requestAd('rewarded',{adStarted:()=>{adMute=true;if(ac&&ac.state==='running')ac.suspend().catch(()=>{})},adFinished:()=>{if(ac&&(save.set.sfx||save.set.music))ac.resume().catch(()=>{});done(true)},adError:()=>{if(ac&&(save.set.sfx||save.set.music))ac.resume().catch(()=>{});done(false)}})}catch(e){done(false)}})}
+const rewardedLeft=()=>Math.max(0,(Number(save.rewardedNextAt)||0)-Date.now());
+function updateRewardedCooldownUI(){const left=rewardedLeft(),label=left>0?`AVAILABLE IN ${Math.ceil(left/1000)}s`:'';['buyCosmeticAd','rv','db'].forEach(id=>{const b=$(id);if(!b||b.dataset.loading==='1')return;const ready=b.dataset.readyLabel||({rv:'📺 REVIVE (Ad)',db:'📺 DOUBLE COINS (Ad)',buyCosmeticAd:'📺 WATCH AD'}[id]);b.disabled=left>0||adBusy;b.textContent=left>0?label:ready;});}
+function adAudioStart(){adMute=true;if(ac&&ac.state==='running')ac.suspend().catch(()=>{});}
+function adAudioEnd(){adMute=false;if(ac&&(save.set.sfx||save.set.music))ac.resume().catch(()=>{});}
+async function pRewarded(){const sdk=cg();if(!sdk||adBusy||rewardedLeft()>0)return false;adBusy=true;updateRewardedCooldownUI();return await new Promise(resolve=>{let settled=false;const done=v=>{if(settled)return;settled=true;adAudioEnd();adBusy=false;updateRewardedCooldownUI();resolve(v)};try{sdk.ad.requestAd('rewarded',{adStarted:()=>{adAudioStart();save.rewardedNextAt=Date.now()+REWARDED_COOLDOWN_MS;persist();updateRewardedCooldownUI()},adFinished:()=>done(true),adError:()=>done(false)})}catch(e){done(false)}})}
+async function pMidgame(){const sdk=cg();if(!sdk||adBusy)return false;adBusy=true;return await new Promise(resolve=>{let settled=false;const done=v=>{if(settled)return;settled=true;adAudioEnd();adBusy=false;resolve(v)};try{sdk.ad.requestAd('midgame',{adStarted:adAudioStart,adFinished:()=>done(true),adError:()=>done(false)})}catch(e){done(false)}})}
 
 let ac=null,mIdx=0;
 function initAudio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();setInterval(music,170)}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
@@ -965,7 +972,7 @@ function drawAura(t) { drawAuraAt(ctx, AURAS[save.aura], player.x, player.y, pla
 
 // ---- Boot ----
 addEventListener('load',async()=>{cv=$('game');ctx=cv.getContext('2d');resize();addEventListener('resize',resize);bind();
-player={x:W/2,y:H/2,r:CFG.r,hp:1,max:1,inv:0,sh:0,tr:[],ang:0};await crazyInit();ensureDaily();menu();requestAnimationFrame(loop)});
+player={x:W/2,y:H/2,r:CFG.r,hp:1,max:1,inv:0,sh:0,tr:[],ang:0};await crazyInit();ensureDaily();setInterval(updateRewardedCooldownUI,1000);menu();requestAnimationFrame(loop)});
 function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.style.width=W+'px';cv.style.height=H+'px';cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);
 STARS=Array.from({length:Math.round(W*H/9000)+30},()=>({x:rand(0,W),y:rand(0,H),v:rand(8,55),s:rand(.6,2.1),t:rand(0,6)}));
 ORBS=Array.from({length:9},(_,i)=>({a:rand(0,TAU),r:rand(18,60),sp:rand(.1,.35),h:i*40,px:rand(.1,.9),py:rand(.1,.9)}))}
@@ -1046,7 +1053,7 @@ function shop(){
         <div class="bp-name">${bpItem.n}</div>
         <div class="bp-desc">${shopTab==='skins'?(bpItem.d||'Skin shape: '+bpItem.s):shopTab==='trails'?'Animated shape trail':'Aura effect'}</div>
         <div class="bp-price">${(()=>{const kind=shopTab==='skins'?'skin':shopTab==='trails'?'trail':'aura';const idx=shopTab==='skins'?(selectedSkin??save.skin):shopTab==='trails'?(selectedTrail??save.trail):(selectedAura??save.aura);const own=kind==='skin'?save.owned.includes(idx):kind==='trail'?save.ownedTrails.includes(idx):save.ownedAuras.includes(idx);return own?'✓ OWNED':`🪙 ${bpItem.p}  OR  📺 ${adCount(kind,idx)}/${adNeed(bpItem)} ADS`})()}</div>
-        ${(()=>{const kind=shopTab==='skins'?'skin':shopTab==='trails'?'trail':'aura';const idx=shopTab==='skins'?(selectedSkin??save.skin):shopTab==='trails'?(selectedTrail??save.trail):(selectedAura??save.aura);const own=kind==='skin'?save.owned.includes(idx):kind==='trail'?save.ownedTrails.includes(idx):save.ownedAuras.includes(idx);if(own)return '';return `<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px"><button class="buy" id="buyCosmeticCoins">🪙 BUY FOR ${bpItem.p}</button><button class="buy" id="buyCosmeticAd" style="background:linear-gradient(135deg,#b66bff,#5b8cff);color:white">📺 WATCH AD (${adCount(kind,idx)}/${adNeed(bpItem)})</button></div>`})()}
+        ${(()=>{const kind=shopTab==='skins'?'skin':shopTab==='trails'?'trail':'aura';const idx=shopTab==='skins'?(selectedSkin??save.skin):shopTab==='trails'?(selectedTrail??save.trail):(selectedAura??save.aura);const own=kind==='skin'?save.owned.includes(idx):kind==='trail'?save.ownedTrails.includes(idx):save.ownedAuras.includes(idx);if(own)return '';return `<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px"><button class="buy" id="buyCosmeticCoins">🪙 BUY FOR ${bpItem.p}</button><button class="buy" id="buyCosmeticAd" data-ready-label="📺 WATCH AD" style="background:linear-gradient(135deg,#b66bff,#5b8cff);color:white">📺 WATCH AD</button></div>`})()}
 
       </div>
     </div>`:''}
@@ -1057,10 +1064,11 @@ function shop(){
   $('bk').onclick=menu;
   document.querySelectorAll('.tab').forEach(x=>x.onclick=()=>{shopTab=x.dataset.tab;shop()});
   const coinCosmeticBtn=$('buyCosmeticCoins'), adCosmeticBtn=$('buyCosmeticAd');
+  updateRewardedCooldownUI();
   const currentCosmetic=()=>{const kind=shopTab==='skins'?'skin':shopTab==='trails'?'trail':'aura';const i=kind==='skin'?(selectedSkin??save.skin):kind==='trail'?(selectedTrail??save.trail):(selectedAura??save.aura);const item=kind==='skin'?SKINS[i]:kind==='trail'?TRAILS[i]:AURAS[i];const owned=kind==='skin'?save.owned.includes(i):kind==='trail'?save.ownedTrails.includes(i):save.ownedAuras.includes(i);return {kind,i,item,owned};};
   const unlockCosmetic=(kind,i)=>{if(kind==='skin'){save.owned.push(i);save.skin=i;selectedSkin=i;addStat('skins',save.owned.length,true)}else if(kind==='trail'){save.ownedTrails.push(i);save.trail=i;selectedTrail=i}else{save.ownedAuras.push(i);save.aura=i;selectedAura=i}persist()};
   if(coinCosmeticBtn)coinCosmeticBtn.onclick=()=>{const {kind,i,item,owned}=currentCosmetic();if(owned)return;if(save.coins<item.p){toast('Not enough coins');return}save.coins-=item.p;unlockCosmetic(kind,i);shop()};
-  if(adCosmeticBtn)adCosmeticBtn.onclick=async()=>{const {kind,i,item,owned}=currentCosmetic();if(!item.ad||owned||adBusy)return;adCosmeticBtn.disabled=true;adCosmeticBtn.textContent='LOADING AD…';const ok=await pRewarded();if(ok){save.adProgress[adKey(kind,i)]=adCount(kind,i)+1;if(save.adProgress[adKey(kind,i)]>=adNeed(item)){unlockCosmetic(kind,i);toast('✨ '+item.n+' unlocked!')}else{persist();toast('Ad counted! '+save.adProgress[adKey(kind,i)]+'/'+adNeed(item)+' — watch one more.')}shop()}else{adCosmeticBtn.disabled=false;adCosmeticBtn.textContent='📺 WATCH AD';toast('Ad unavailable. Try again later.')}};
+  if(adCosmeticBtn)adCosmeticBtn.onclick=async()=>{const {kind,i,item,owned}=currentCosmetic();if(!item.ad||owned||adBusy||rewardedLeft()>0)return;adCosmeticBtn.dataset.loading='1';adCosmeticBtn.disabled=true;adCosmeticBtn.textContent='LOADING AD…';const ok=await pRewarded();delete adCosmeticBtn.dataset.loading;if(ok){unlockCosmetic(kind,i);toast('✨ '+item.n+' unlocked!');shop()}else{updateRewardedCooldownUI();toast('Ad unavailable. Try again later.')}};
 
 
   // Draw small previews with animation
@@ -1157,10 +1165,11 @@ save.coins+=coinsRun;run.banked+=coinsRun;addStat('bestTime',Math.floor(time),tr
 function overScreen(fs,earned,nb){let dbl=false;scr(`<div style="font-size:56px">💥</div><div class="h">GAME OVER</div>
 <div class="stats">Score<br><b>${fs}</b><br>${nb?'<span style="color:#00ff88;font-weight:700">🏆 NEW BEST!</span><br>':''}<span style="color:#ffcc00">🪙 +${earned}</span> · Level ${level} · Best ${save.best}</div>
 ${run.revived?'':'<button class="btn g" id="rv">📺 REVIVE (Ad)</button>'}${earned>0?'<button class="btn g" id="db">📺 DOUBLE COINS (Ad)</button>':''}<button class="btn" id="ag">▶ PLAY AGAIN</button><button class="btn s" id="mn">↩ MENU</button>`);
-const rv=$('rv');if(rv)rv.onclick=async()=>{rv.disabled=true;if(!await pRewarded()){rv.textContent='Ad not available';return}
-run.revived=true;save.coins-=run.banked;run.banked=0;persist();player.hp=1;player.inv=2.5;player.sh=3;P=[];flash=.4;$('ui').innerHTML='';pbtn(true);state='playing';pStart();sShield()};
-const db=$('db');if(db)db.onclick=async()=>{if(dbl)return;db.disabled=true;if(await pRewarded()){dbl=true;save.coins+=earned;run.banked+=earned;persist();db.textContent='✅ DOUBLED';sCoin(4)}else db.textContent='Ad not available'};
-$('ag').onclick=start;$('mn').onclick=menu}
+const rv=$('rv');if(rv){rv.dataset.readyLabel='📺 REVIVE (Ad)';rv.onclick=async()=>{if(rewardedLeft()>0||adBusy)return;rv.dataset.loading='1';rv.disabled=true;rv.textContent='LOADING AD…';if(!await pRewarded()){delete rv.dataset.loading;updateRewardedCooldownUI();toast('Ad unavailable. Try again later.');return}delete rv.dataset.loading;
+run.revived=true;save.coins-=run.banked;run.banked=0;persist();player.hp=1;player.inv=2.5;player.sh=3;P=[];flash=.4;$('ui').innerHTML='';pbtn(true);state='playing';pStart();sShield()}}
+const db=$('db');if(db){db.dataset.readyLabel='📺 DOUBLE COINS (Ad)';db.onclick=async()=>{if(dbl||rewardedLeft()>0||adBusy)return;db.dataset.loading='1';db.disabled=true;db.textContent='LOADING AD…';if(await pRewarded()){delete db.dataset.loading;dbl=true;save.coins+=earned;run.banked+=earned;persist();db.textContent='✅ DOUBLED';db.disabled=true;sCoin(4)}else{delete db.dataset.loading;updateRewardedCooldownUI();toast('Ad unavailable. Try again later.')}}}
+updateRewardedCooldownUI();
+$('ag').onclick=async()=>{const b=$('ag');b.disabled=true;b.textContent='LOADING…';await pMidgame();start()};$('mn').onclick=menu}
 
 const ENEMY={orb:'255,51,102',dart:'255,150,40',big:'170,90,255',homing:'255,230,60'},PUP={sh:{c:'0,255,136',e:'🛡'},sl:{c:'102,170,255',e:'⏳'},bm:{c:'255,120,60',e:'💣'},mg:{c:'255,220,80',e:'🧲'}};
 function spawnEnemy(){const pad=60,e=[];if(player.y>200)e.push(0);if(player.x<W-200)e.push(1);if(player.y<H-200)e.push(2);if(player.x>200)e.push(3);if(!e.length)e.push(randInt(0,3));
