@@ -1,0 +1,1 @@
+This branch is an isolated packaging workspace. The CrazyGames upload ZIP contains only index.html at the archive root.
