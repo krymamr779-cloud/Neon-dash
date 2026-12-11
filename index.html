@@ -97,9 +97,9 @@ const SKINS=[
   {n:'Prism Reactor',s:'prismreactor',c:'#ff4fd8',p:120,d:'Layered neon core with a rotating prism frame'},
   {n:'Toxic Shard',s:'toxicshard',c:'#9dff3c',p:220,d:'Jagged radioactive crystal with a bright core'},
   {n:'Sunset Gem',s:'diamond',c:'#ff9a3c',p:350},
-  {n:'Violet Star',s:'star',c:'#a66bff',p:500},
-  {n:'Gold Hex',s:'hex',c:'#ffd23c',p:700},
-  {n:'Comet',s:'comet',c:'#ff6a3c',p:900},
+  {n:'Phantom Mask',s:'phantommask',c:'#a66bff',p:500,d:'A spectral mask with glowing eyes and curved horns'},
+  {n:'Golden Scarab',s:'scarab',c:'#ffd23c',p:700,d:'An ancient golden beetle with jeweled wings'},
+  {n:'Meteor',s:'meteor',c:'#ff6a3c',p:900,d:'A blazing space rock wrapped in a fiery tail'},
   {n:'Ghost',s:'ghost',c:'#cfdcff',p:1200},
   {n:'Frostbite',s:'frostbite',c:'#7fe8ff',p:1500,d:'Six-point glacial crystal with icy facets'},
   {n:'Lovebug',s:'heart',c:'#ff3c6e',p:1800},
@@ -121,8 +121,8 @@ const SKINS=[
   {n:'Crown',s:'crown',c:'#ffcc00',p:1050},
   {n:'Saturn',s:'planet',c:'#ffaa66',p:820},
   {n:'Skull',s:'skull',c:'#eeeeee',p:1100},
-  {n:'Gear',s:'gear',c:'#8899aa',p:640},
-  {n:'Star 8',s:'star8',c:'#ffcc00',p:540},
+  {n:'Clockwork Core',s:'clockwork',c:'#8899aa',p:640,d:'A mechanical core with moving gears and a glowing center'},
+  {n:'Solar Bloom',s:'sakurabloom',c:'#ffcc00',p:540,d:'A radiant five-petal energy flower'},
   {n:'Full Moon',s:'moon',c:'#fffacd',p:380},
   {n:'Tetris',s:'tetris',c:'#ff00ff',p:760},
   {n:'Void Monarch',s:'voidmonarch',c:'#b9a2ee',p:2800,d:'An original void crown with orbiting shards',ad:true},
@@ -231,6 +231,36 @@ function drawSkin(c, skin, x, y, r, rot, t) {
   const col = skin.c;
 
   switch(skin.s) {
+    case 'phantommask': {
+      const g=c.createLinearGradient(0,-r,0,r);g.addColorStop(0,'#f3dcff');g.addColorStop(.42,'#a66bff');g.addColorStop(1,'#39205f');
+      c.fillStyle=g;c.beginPath();c.moveTo(-r*.78,-r*.42);c.quadraticCurveTo(-r*1.12,-r*1.08,-r*.48,-r*.82);c.lineTo(-r*.18,-r*.58);c.lineTo(r*.18,-r*.58);c.lineTo(r*.48,-r*.82);c.quadraticCurveTo(r*1.12,-r*1.08,r*.78,-r*.42);c.lineTo(r*.62,r*.48);c.quadraticCurveTo(0,r*1.18,-r*.62,r*.48);c.closePath();c.fill();
+      c.shadowBlur=0;c.strokeStyle='#f5dcff';c.lineWidth=r*.07;c.stroke();c.fillStyle='#24133e';
+      c.beginPath();c.moveTo(-r*.58,-r*.05);c.lineTo(-r*.12,r*.02);c.lineTo(-r*.32,r*.28);c.closePath();c.fill();c.beginPath();c.moveTo(r*.58,-r*.05);c.lineTo(r*.12,r*.02);c.lineTo(r*.32,r*.28);c.closePath();c.fill();
+      c.fillStyle='#fff';c.shadowColor='#fff';c.shadowBlur=10;c.beginPath();c.arc(-r*.3,r*.08,r*.07,0,TAU);c.arc(r*.3,r*.08,r*.07,0,TAU);c.fill();break;
+    }
+    case 'scarab': {
+      c.fillStyle='#9a5b08';c.beginPath();c.ellipse(0,r*.08,r*.48,r*.78,0,0,TAU);c.fill();
+      const wing=c.createLinearGradient(-r,0,r,0);wing.addColorStop(0,'#fff1a0');wing.addColorStop(.5,'#e6a817');wing.addColorStop(1,'#8d4d00');
+      c.fillStyle=wing;c.beginPath();c.ellipse(-r*.25,r*.02,r*.39,r*.69,-.18,0,TAU);c.fill();c.beginPath();c.ellipse(r*.25,r*.02,r*.39,r*.69,.18,0,TAU);c.fill();
+      c.shadowBlur=0;c.strokeStyle='#fff0a0';c.lineWidth=r*.045;c.stroke();c.fillStyle='#ffd95c';c.beginPath();c.arc(0,-r*.62,r*.25,0,TAU);c.fill();
+      c.strokeStyle='#ffe99a';c.lineWidth=r*.07;c.lineCap='round';for(let side of [-1,1])for(let j=0;j<3;j++){const yy=-r*.05+j*r*.3;c.beginPath();c.moveTo(side*r*.32,yy);c.lineTo(side*r*.78,yy+r*.2);c.stroke()}break;
+    }
+    case 'meteor': {
+      c.save();c.rotate(-.62+Math.sin(t*2)*.04);const tail=c.createLinearGradient(-r*2.1,0,r*.2,0);tail.addColorStop(0,'rgba(255,55,20,0)');tail.addColorStop(.35,'#ff5728');tail.addColorStop(.72,'#ffb33d');tail.addColorStop(1,'#fff3b0');
+      c.fillStyle=tail;c.beginPath();c.moveTo(-r*2.2,-r*.12);c.quadraticCurveTo(-r*1.1,-r*.95,r*.12,-r*.48);c.lineTo(r*.3,r*.48);c.quadraticCurveTo(-r*1.1,r*.75,-r*2.2,r*.12);c.closePath();c.fill();
+      c.shadowBlur=0;c.fillStyle='#ff8a32';c.beginPath();c.arc(r*.18,0,r*.68,0,TAU);c.fill();const rock=c.createLinearGradient(-r*.4,-r*.5,r*.5,r*.6);rock.addColorStop(0,'#fff0b5');rock.addColorStop(.35,'#ffb24a');rock.addColorStop(1,'#9d321e');
+      c.fillStyle=rock;c.beginPath();c.moveTo(-r*.42,-r*.35);c.lineTo(-r*.08,-r*.72);c.lineTo(r*.48,-r*.48);c.lineTo(r*.72,r*.08);c.lineTo(r*.28,r*.58);c.lineTo(-r*.42,r*.42);c.closePath();c.fill();c.strokeStyle='#ffe4a0';c.lineWidth=r*.06;c.stroke();c.restore();break;
+    }
+    case 'clockwork': {
+      c.save();c.rotate(t*.45);for(let i=0;i<12;i++){const a=i/12*TAU;c.save();c.rotate(a);c.fillStyle='#9aa9b8';c.fillRect(-r*.11,-r*1.02,r*.22,r*.28);c.restore()}
+      const metal=c.createRadialGradient(-r*.25,-r*.3,0,0,0,r);metal.addColorStop(0,'#f4fbff');metal.addColorStop(.35,'#aebdca');metal.addColorStop(.78,'#52677b');metal.addColorStop(1,'#202e43');c.fillStyle=metal;c.beginPath();c.arc(0,0,r*.82,0,TAU);c.fill();c.strokeStyle='#e6c77b';c.lineWidth=r*.12;c.stroke();
+      c.shadowBlur=0;c.strokeStyle='#f3d88a';c.lineWidth=r*.09;c.beginPath();c.arc(0,0,r*.56,0,TAU);c.stroke();c.fillStyle='#26384a';c.beginPath();c.arc(0,0,r*.36,0,TAU);c.fill();
+      c.fillStyle='#62eaff';c.shadowColor='#62eaff';c.shadowBlur=12;c.beginPath();c.arc(0,0,r*.2,0,TAU);c.fill();c.restore();break;
+    }
+    case 'sakurabloom': {
+      c.save();c.rotate(t*.18);for(let i=0;i<5;i++){const a=i/5*TAU-Math.PI/2;c.save();c.rotate(a);const pg=c.createLinearGradient(0,-r*.15,0,-r);pg.addColorStop(0,'#fff7bd');pg.addColorStop(.45,'#ffd34e');pg.addColorStop(1,'#e88712');c.fillStyle=pg;c.beginPath();c.moveTo(0,-r*.12);c.bezierCurveTo(-r*.62,-r*.42,-r*.42,-r*1.05,0,-r);c.bezierCurveTo(r*.42,-r*1.05,r*.62,-r*.42,0,-r*.12);c.fill();c.restore()}
+      c.shadowBlur=0;c.fillStyle='#fff4b0';c.shadowColor='#fff4b0';c.shadowBlur=14;c.beginPath();c.arc(0,0,r*.25,0,TAU);c.fill();c.fillStyle='#ff9b24';c.beginPath();c.arc(0,0,r*.11,0,TAU);c.fill();c.restore();break;
+    }
     case 'circle': {
       const g = c.createRadialGradient(-r*0.3, -r*0.3, 0, 0, 0, r);
       g.addColorStop(0, '#fff');
@@ -1340,7 +1370,7 @@ if(state!=='dead'){
   drawTrail(player.tr, bg, 0);
   drawAura(bg);
   if(!(player.inv>0&&Math.floor(player.inv*12)%2===0)){
-    const rot = (sk.s==='triangle'||sk.s==='comet') ? player.ang + Math.PI/2 : (sk.s==='bolt' ? player.ang : (sk.s==='atom' || sk.s==='gear' || sk.s==='spiral' || sk.s==='planet' || sk.s==='blackhole' || sk.s==='sun' ? bg*2 : 0));
+    const rot = (sk.s==='triangle'||sk.s==='meteor') ? player.ang + Math.PI/2 : (sk.s==='bolt' ? player.ang : (sk.s==='atom' || sk.s==='clockwork' || sk.s==='spiral' || sk.s==='planet' || sk.s==='blackhole' || sk.s==='sun' || sk.s==='sakurabloom' ? bg*2 : 0));
     drawSkin(ctx, sk, player.x, player.y, player.r*(sk.s==='circle'?1:1.1), rot, bg);
   }
   if(player.sh>0&&!(player.sh<1.5&&Math.floor(player.sh*8)%2===0)){ctx.strokeStyle='rgba(0,255,136,.9)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(player.x,player.y,player.r+10,0,TAU);ctx.stroke()}
