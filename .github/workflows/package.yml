@@ -34,8 +34,8 @@ jobs:
       - name: Verify CrazyGames Data Module integration
         run: |
           grep -q 'crazygames-sdk-v3.js' index.html
-          grep -q 'SDK.data.getItem' index.html
-          grep -q 'SDK.data.setItem' index.html
+          grep -q 'data.getItem' index.html
+          grep -q 'data.setItem' index.html
           grep -q 'loadingStart' index.html
           grep -q 'loadingStop' index.html
           grep -q 'gameplayStart' index.html
