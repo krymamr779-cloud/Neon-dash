@@ -27,10 +27,10 @@ jobs:
           class Check(HTMLParser):
               pass
           Check().feed(data)
-          scripts = re.findall(r'<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)</script\\s*>', data, re.I)
+          scripts = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script\s*>', data, re.I)
           if not scripts:
               raise SystemExit("No inline JavaScript found")
-          Path("/tmp/neon-inline.js").write_text("\\n".join(scripts), encoding="utf-8")
+          Path("/tmp/neon-inline.js").write_text("\n".join(scripts), encoding="utf-8")
           print(f"HTML parsed; extracted {len(scripts)} inline script block(s); {len(data)} characters.")
           PY
           node --check /tmp/neon-inline.js
