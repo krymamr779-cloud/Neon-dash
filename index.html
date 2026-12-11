@@ -171,24 +171,91 @@ const M=[{t:'Collect 60 coins',s:'coins',g:60,r:30},{t:'Play 3 runs',s:'runs',g:
 const KEY='neon_dash_save_v3';
 const DEF={coins:0,best:0,played:false,skin:0,trail:0,aura:0,owned:[0],adOwned:[],adProgress:{},rewardedNextAt:0,ownedTrails:[0],ownedAuras:[0],stats:{},ach:[],daily:null,set:{sfx:true,music:true,shake:true},up:{speed:0,health:0,magnet:0,coinValue:0,shield:0,recover:0,combo:0}};
 const fresh=()=>JSON.parse(JSON.stringify(DEF));
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s)return fresh();const merged={...DEF,...s,set:{...DEF.set,...(s.set||{})},up:{...DEF.up,...(s.up||{})},stats:{...DEF.stats,...(s.stats||{})}};
+function parseSave(raw){
+try{
+const s=typeof raw==='string'?JSON.parse(raw):raw;
+if(!s||typeof s!=='object'||Array.isArray(s))return fresh();
+const merged={...DEF,...s,set:{...DEF.set,...(s.set||{})},up:{...DEF.up,...(s.up||{})},stats:{...DEF.stats,...(s.stats||{})}};
 if(!Array.isArray(merged.owned)||!merged.owned.length)merged.owned=[0];
 if(!Array.isArray(merged.adOwned))merged.adOwned=[];
-if(!merged.adProgress||typeof merged.adProgress!=='object')merged.adProgress={};
+if(!merged.adProgress||typeof merged.adProgress!=='object'||Array.isArray(merged.adProgress))merged.adProgress={};
 merged.owned=[...new Set([...merged.owned,...merged.adOwned])];
 if(typeof merged.skin!=='number'||merged.skin<0||merged.skin>=SKINS.length)merged.skin=0;
 if(typeof merged.trail!=='number'||merged.trail<0||merged.trail>=TRAILS.length)merged.trail=0;
 if(typeof merged.aura!=='number'||merged.aura<0||merged.aura>=AURAS.length)merged.aura=0;
 if(!Array.isArray(merged.ownedTrails)||!merged.ownedTrails.length)merged.ownedTrails=[0];
 if(!Array.isArray(merged.ownedAuras)||!merged.ownedAuras.length)merged.ownedAuras=[0];
-return merged}catch(e){return fresh()}}
-const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+if(!Array.isArray(merged.ach))merged.ach=[];
+return merged;
+}catch(e){console.warn('Invalid Neon Dash save data; using a safe default.',e);return fresh()}
+}
+function safeLocalGet(key){try{return localStorage.getItem(key)}catch(e){return null}}
+function load(){return parseSave(safeLocalGet(KEY))}
+function mergeSaveData(primary,legacy){
+const a=parseSave(primary),b=parseSave(legacy),out={...b,...a};
+out.coins=Math.max(Number(a.coins)||0,Number(b.coins)||0);
+out.best=Math.max(Number(a.best)||0,Number(b.best)||0);
+out.played=!!(a.played||b.played);
+out.rewardedNextAt=Math.max(Number(a.rewardedNextAt)||0,Number(b.rewardedNextAt)||0);
+for(const k of ['owned','adOwned','ownedTrails','ownedAuras','ach'])out[k]=[...new Set([...(Array.isArray(a[k])?a[k]:[]),...(Array.isArray(b[k])?b[k]:[])])];
+out.owned=[...new Set([...out.owned,...out.adOwned])];
+out.adProgress={...b.adProgress,...a.adProgress};
+for(const k of Object.keys(out.adProgress))out.adProgress[k]=Math.max(Number(a.adProgress[k])||0,Number(b.adProgress[k])||0);
+out.stats={...b.stats,...a.stats};
+for(const k of new Set([...Object.keys(a.stats||{}),...Object.keys(b.stats||{})]))out.stats[k]=Math.max(Number(a.stats?.[k])||0,Number(b.stats?.[k])||0);
+out.up={...b.up,...a.up};
+for(const k of Object.keys(out.up))out.up[k]=Math.max(Number(a.up[k])||0,Number(b.up[k])||0);
+out.set={...b.set,...a.set};
+if(a.daily&&b.daily&&a.daily.d===b.daily.d){
+out.daily={...b.daily,...a.daily,p:{...(b.daily.p||{}),...(a.daily.p||{})},done:[...new Set([...(b.daily.done||[]),...(a.daily.done||[])])]};
+for(const k of new Set([...Object.keys(a.daily.p||{}),...Object.keys(b.daily.p||{})]))out.daily.p[k]=Math.max(Number(a.daily.p?.[k])||0,Number(b.daily.p?.[k])||0);
+}else if(!a.daily||Number(b.daily?.d)>Number(a.daily?.d))out.daily=b.daily;
+return parseSave(out);
+}
+const MIGRATION_KEY=KEY+'_crazygames_migrated_v1';
+let cgDataReady=false;
+const persist=()=>{
+const value=JSON.stringify(save);
+if(cgDataReady){try{window.CrazyGames.SDK.data.setItem(KEY,value)}catch(e){console.error('CrazyGames cloud save failed; check the Data Module submission setting.',e)}}
+else{try{localStorage.setItem(KEY,value)}catch(e){console.warn('Local save unavailable.',e)}}
+};
+async function initSaveStorage(){
+const sdk=cg();
+if(!sdk||!sdk.data){save=load();return}
+cgDataReady=true;
+const localRaw=safeLocalGet(KEY);
+try{
+const cloudRaw=sdk.data.getItem(KEY);
+const migrated=sdk.data.getItem(MIGRATION_KEY)==='1';
+if(cloudRaw){
+save=parseSave(cloudRaw);
+if(!migrated&&localRaw){
+const merged=mergeSaveData(save,parseSave(localRaw));
+const mergedRaw=JSON.stringify(merged);
+if(mergedRaw!==JSON.stringify(save))sdk.data.setItem(KEY,mergedRaw);
+save=merged;
+}
+}else if(localRaw){
+save=parseSave(localRaw);
+sdk.data.setItem(KEY,JSON.stringify(save));
+}else{
+save=fresh();
+sdk.data.setItem(KEY,JSON.stringify(save));
+}
+if(!migrated)sdk.data.setItem(MIGRATION_KEY,'1');
+}catch(e){
+save=load();
+console.error('CrazyGames Data Module initialization/migration failed. Check the Progress Save setting in CrazyGames.',e);
+}
+}
 
 let cgReady=false,adMute=false,adBusy=false;
 const REWARDED_COOLDOWN_MS=120000;
-async function crazyInit(){try{if(window.CrazyGames?.SDK){window.CrazyGames.SDK.game.loadingStart();await window.CrazyGames.SDK.init();cgReady=true;window.CrazyGames.SDK.game.loadingStop();}}catch(e){console.warn('CrazyGames SDK unavailable; local play remains enabled.',e)}}
+async function crazyInit(){const sdk=window.CrazyGames?.SDK;if(!sdk)return;try{sdk.game.loadingStart();await sdk.init();cgReady=true;}catch(e){cgReady=false;console.warn('CrazyGames SDK unavailable; local play remains enabled.',e)}finally{try{sdk.game.loadingStop()}catch(e){}}}
 const cg=()=>cgReady?window.CrazyGames.SDK:null;
-const pStart=()=>{try{cg()?.game.gameplayStart()}catch(e){}},pStop=()=>{try{cg()?.game.gameplayStop()}catch(e){}};
+let gameplayActive=false;
+const pStart=()=>{if(gameplayActive)return;try{const sdk=cg();if(sdk){sdk.game.gameplayStart();gameplayActive=true}}catch(e){console.warn('CrazyGames gameplayStart failed.',e)}};
+const pStop=()=>{if(!gameplayActive)return;try{const sdk=cg();if(sdk)sdk.game.gameplayStop()}catch(e){console.warn('CrazyGames gameplayStop failed.',e)}finally{gameplayActive=false}};
 const rewardedLeft=()=>Math.max(0,(Number(save.rewardedNextAt)||0)-Date.now());
 function updateRewardedCooldownUI(){const left=rewardedLeft(),label=left>0?`AVAILABLE IN ${Math.ceil(left/1000)}s`:'';['buyCosmeticAd','rv','db'].forEach(id=>{const b=$(id);if(!b||b.dataset.loading==='1')return;const ready=b.dataset.readyLabel||({rv:'📺 REVIVE (Ad)',db:'📺 DOUBLE COINS (Ad)',buyCosmeticAd:'📺 WATCH AD'}[id]);b.disabled=left>0||adBusy;b.textContent=left>0?label:ready;});}
 function adAudioStart(){adMute=true;if(ac&&ac.state==='running')ac.suspend().catch(()=>{});}
@@ -1072,7 +1139,7 @@ function drawAura(t) { drawAuraAt(ctx, AURAS[save.aura], player.x, player.y, pla
 
 // ---- Boot ----
 addEventListener('load',async()=>{cv=$('game');ctx=cv.getContext('2d');resize();addEventListener('resize',resize);bind();
-player={x:W/2,y:H/2,r:CFG.r,hp:1,max:1,inv:0,sh:0,tr:[],ang:0};await crazyInit();ensureDaily();setInterval(updateRewardedCooldownUI,1000);menu();requestAnimationFrame(loop)});
+player={x:W/2,y:H/2,r:CFG.r,hp:1,max:1,inv:0,sh:0,tr:[],ang:0};await crazyInit();await initSaveStorage();ensureDaily();setInterval(updateRewardedCooldownUI,1000);menu();requestAnimationFrame(loop)});
 function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.style.width=W+'px';cv.style.height=H+'px';cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);
 STARS=Array.from({length:Math.round(W*H/9000)+30},()=>({x:rand(0,W),y:rand(0,H),v:rand(8,55),s:rand(.6,2.1),t:rand(0,6)}));
 ORBS=Array.from({length:9},(_,i)=>({a:rand(0,TAU),r:rand(18,60),sp:rand(.1,.35),h:i*40,px:rand(.1,.9),py:rand(.1,.9)}))}
