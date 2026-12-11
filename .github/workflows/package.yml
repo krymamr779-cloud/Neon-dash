@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - crazygames-package-build
-    paths:
-      - '.github/workflows/package.yml'
-      - 'index.html'
 
 permissions:
   contents: read
