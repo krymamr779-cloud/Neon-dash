@@ -251,7 +251,7 @@ console.error('CrazyGames Data Module initialization/migration failed. Check the
 
 let cgReady=false,adMute=false,adBusy=false;
 const REWARDED_COOLDOWN_MS=120000;
-async function crazyInit(){const sdk=window.CrazyGames?.SDK;if(!sdk)return;try{sdk.game.loadingStart();await sdk.init();cgReady=true;}catch(e){cgReady=false;console.warn('CrazyGames SDK unavailable; local play remains enabled.',e)}finally{try{sdk.game.loadingStop()}catch(e){}}}
+async function crazyInit(){const sdk=window.CrazyGames?.SDK;if(!sdk)return;try{sdk.game.loadingStart();await sdk.init();cgReady=sdk.environment==='crazygames'||sdk.environment==='local';if(!cgReady)console.info('CrazyGames SDK is disabled on this domain; using local save storage.')}catch(e){cgReady=false;console.warn('CrazyGames SDK unavailable; local play remains enabled.',e)}finally{try{sdk.game.loadingStop()}catch(e){}}}
 const cg=()=>cgReady?window.CrazyGames.SDK:null;
 let gameplayActive=false;
 const pStart=()=>{if(gameplayActive)return;try{const sdk=cg();if(sdk){sdk.game.gameplayStart();gameplayActive=true}}catch(e){console.warn('CrazyGames gameplayStart failed.',e)}};
