@@ -235,7 +235,7 @@ const mergedRaw=JSON.stringify(merged);
 if(mergedRaw!==JSON.stringify(save))sdk.data.setItem(KEY,mergedRaw);
 save=merged;
 }
-}else if(localRaw){
+}else if(localRaw&&!migrated){
 save=parseSave(localRaw);
 sdk.data.setItem(KEY,JSON.stringify(save));
 }else{
