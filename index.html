@@ -94,23 +94,23 @@ const UP={speed:{i:'⚡',n:'Move Speed',d:'+15% speed',c:40,max:5},health:{i:'�
 // ============ 30 SKINS (preserved order for save compatibility) ============
 const SKINS=[
   {n:'Classic',s:'circle',c:'#00f5ff',p:0},
-  {n:'Pink Cube',s:'square',c:'#ff4fd8',p:120},
-  {n:'Lime Dart',s:'triangle',c:'#9dff3c',p:220},
+  {n:'Prism Reactor',s:'prismreactor',c:'#ff4fd8',p:120,d:'Layered neon core with a rotating prism frame'},
+  {n:'Toxic Shard',s:'toxicshard',c:'#9dff3c',p:220,d:'Jagged radioactive crystal with a bright core'},
   {n:'Sunset Gem',s:'diamond',c:'#ff9a3c',p:350},
   {n:'Violet Star',s:'star',c:'#a66bff',p:500},
   {n:'Gold Hex',s:'hex',c:'#ffd23c',p:700},
   {n:'Comet',s:'comet',c:'#ff6a3c',p:900},
   {n:'Ghost',s:'ghost',c:'#cfdcff',p:1200},
-  {n:'Ice Crystal',s:'diamond',c:'#7fe8ff',p:1500},
+  {n:'Frostbite',s:'frostbite',c:'#7fe8ff',p:1500,d:'Six-point glacial crystal with icy facets'},
   {n:'Lovebug',s:'heart',c:'#ff3c6e',p:1800},
-  {n:'Inferno',s:'star',c:'#ff4a1c',p:2400},
+  {n:'Ember Core',s:'embercore',c:'#ff4a1c',p:2400,d:'Molten core wrapped in animated flame rings'},
   {n:'Galaxy',s:'galaxy',c:'#9a86ff',p:3200,ad:true},
   {n:'Football',s:'football',c:'#ffffff',p:280},
   {n:'Black Hole',s:'blackhole',c:'#8a4fff',p:1600,ad:true},
   {n:'Donut',s:'donut',c:'#ff6b9d',p:320},
   {n:'Crescent',s:'crescent',c:'#e8f4ff',p:400},
   {n:'Sun',s:'sun',c:'#ffcc00',p:550},
-  {n:'Red Cross',s:'cross',c:'#ff4444',p:200},
+  {n:'Pulse Rune',s:'pulserune',c:'#ff4444',p:200,d:'A glowing rune with a pulsing energy core'},
   {n:'Spiral',s:'spiral',c:'#7b5cff',p:650},
   {n:'Atom',s:'atom',c:'#00ff88',p:850},
   {n:'Flower',s:'flower',c:'#ff88cc',p:420},
@@ -125,8 +125,8 @@ const SKINS=[
   {n:'Star 8',s:'star8',c:'#ffcc00',p:540},
   {n:'Full Moon',s:'moon',c:'#fffacd',p:380},
   {n:'Tetris',s:'tetris',c:'#ff00ff',p:760},
-  {n:'Rinnegan',s:'rinnegan',c:'#b9a2ee',p:2800,d:'Animated ripple eye',ad:true},
-  {n:'Mangekyō',s:'mangekyo',c:'#ff2430',p:3000,d:'Spinning crimson eye',ad:true},
+  {n:'Void Monarch',s:'voidmonarch',c:'#b9a2ee',p:2800,d:'An original void crown with orbiting shards',ad:true},
+  {n:'Solar Revenant',s:'solarrevenant',c:'#ffb52e',p:3000,d:'An original eclipsed sun with rotating solar blades',ad:true},
 ];
 
 // ============ 12 TRAILS (with distinct shapes) ============
@@ -665,6 +665,76 @@ function drawSkin(c, skin, x, y, r, rot, t) {
       c.beginPath(); c.arc(0, 0, r * 0.2, 0, TAU); c.fill();
       c.strokeStyle = 'rgba(255,170,170,0.6)'; c.lineWidth = r * 0.04; c.beginPath(); c.arc(0, 0, r * 0.2, 0, TAU); c.stroke();
       break;
+    }
+    case 'prismreactor': {
+      // Layered octagonal reactor with a bright inner core.
+      c.rotate(t*0.28);
+      const grad=c.createRadialGradient(0,0,r*0.08,0,0,r);
+      grad.addColorStop(0,'#ffffff');grad.addColorStop(0.22,'#ffd7ff');grad.addColorStop(0.58,col);grad.addColorStop(1,'#65105f');
+      c.fillStyle=grad;c.beginPath();
+      for(let i=0;i<8;i++){const a=i/8*TAU-Math.PI/8,rr=i%2?r*.78:r;c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}
+      c.closePath();c.fill();c.shadowBlur=0;
+      c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=Math.max(1.5,r*.07);c.stroke();
+      c.rotate(-t*.7);c.strokeStyle='#fff0ff';c.lineWidth=r*.055;
+      c.strokeRect(-r*.42,-r*.42,r*.84,r*.84);
+      c.fillStyle='#fff';c.beginPath();c.arc(0,0,r*.2,0,TAU);c.fill();
+      c.fillStyle='#ff9be9';c.beginPath();c.arc(0,0,r*.09,0,TAU);c.fill();break;
+    }
+    case 'toxicshard': {
+      const g=c.createLinearGradient(-r,-r,r,r);g.addColorStop(0,'#f4ff9a');g.addColorStop(.42,col);g.addColorStop(1,'#176b28');
+      c.fillStyle=g;c.beginPath();c.moveTo(0,-r*1.12);c.lineTo(r*.5,-r*.25);c.lineTo(r*.82,r*.58);c.lineTo(r*.12,r*.92);c.lineTo(-r*.72,r*.48);c.lineTo(-r*.42,-r*.38);c.closePath();c.fill();
+      c.shadowBlur=0;c.strokeStyle='rgba(240,255,170,.95)';c.lineWidth=Math.max(1.5,r*.07);c.stroke();
+      c.fillStyle='rgba(255,255,190,.8)';c.beginPath();c.moveTo(0,-r*.82);c.lineTo(r*.2,-r*.12);c.lineTo(-r*.12,r*.3);c.closePath();c.fill();
+      c.strokeStyle='#e6ff62';c.lineWidth=r*.06;c.beginPath();c.moveTo(-r*.65,r*.48);c.lineTo(r*.12,r*.92);c.lineTo(r*.82,r*.58);c.stroke();
+      c.fillStyle='#fff';c.beginPath();c.arc(0,r*.08,r*.11,0,TAU);c.fill();break;
+    }
+    case 'frostbite': {
+      c.rotate(t*.12);c.shadowBlur=0;
+      const pts=[];for(let i=0;i<12;i++){const a=i/12*TAU-Math.PI/2,rr=i%2?r*.72:r*1.08;pts.push([Math.cos(a)*rr,Math.sin(a)*rr])}
+      const g=c.createLinearGradient(-r,-r,r,r);g.addColorStop(0,'#fff');g.addColorStop(.45,col);g.addColorStop(1,'#2675b8');c.fillStyle=g;
+      c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath();c.fill();
+      c.strokeStyle='rgba(255,255,255,.95)';c.lineWidth=Math.max(1.2,r*.06);c.stroke();
+      c.strokeStyle='rgba(220,250,255,.85)';c.lineWidth=r*.07;
+      for(let i=0;i<6;i++){const a=i/6*TAU;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*r*.92,Math.sin(a)*r*.92);c.stroke()}
+      c.fillStyle='#fff';c.beginPath();c.arc(0,0,r*.17,0,TAU);c.fill();break;
+    }
+    case 'embercore': {
+      const pulse=.94+.06*Math.sin(t*5);c.rotate(t*.16);
+      const g=c.createRadialGradient(0,0,r*.08,0,0,r*pulse);g.addColorStop(0,'#fff9bd');g.addColorStop(.25,'#ffd05a');g.addColorStop(.62,col);g.addColorStop(1,'#7d1607');
+      c.fillStyle=g;c.beginPath();c.arc(0,0,r*pulse,0,TAU);c.fill();c.shadowBlur=0;
+      c.strokeStyle='#ffe7a0';c.lineWidth=r*.1;
+      for(let i=0;i<8;i++){const a=i/8*TAU;c.beginPath();c.moveTo(Math.cos(a)*r*.72,Math.sin(a)*r*.72);c.lineTo(Math.cos(a+.12)*r*1.12,Math.sin(a+.12)*r*1.12);c.stroke()}
+      c.strokeStyle='rgba(255,110,35,.95)';c.lineWidth=r*.09;c.beginPath();c.arc(0,0,r*.48,t*1.3,t*1.3+Math.PI*1.45);c.stroke();
+      c.fillStyle='#fff4c4';c.beginPath();c.arc(0,0,r*.22,0,TAU);c.fill();break;
+    }
+    case 'pulserune': {
+      c.rotate(-t*.18);c.shadowBlur=0;c.strokeStyle=col;c.lineWidth=r*.14;
+      c.beginPath();c.arc(0,0,r*.78,0,TAU);c.stroke();
+      c.strokeStyle='rgba(255,210,210,.95)';c.lineWidth=r*.055;
+      for(let i=0;i<4;i++){const a=i/4*TAU;c.beginPath();c.moveTo(Math.cos(a)*r*.48,Math.sin(a)*r*.48);c.lineTo(Math.cos(a+.22)*r*.98,Math.sin(a+.22)*r*.98);c.stroke()}
+      c.fillStyle=col;c.beginPath();c.moveTo(0,-r*.5);c.lineTo(r*.38,0);c.lineTo(0,r*.5);c.lineTo(-r*.38,0);c.closePath();c.fill();
+      c.fillStyle='#fff';c.beginPath();c.arc(0,0,r*(.12+.035*Math.sin(t*5)),0,TAU);c.fill();break;
+    }
+    case 'voidmonarch': {
+      c.rotate(t*.12);
+      const g=c.createRadialGradient(0,0,r*.08,0,0,r);g.addColorStop(0,'#f5eaff');g.addColorStop(.28,'#b9a2ee');g.addColorStop(.72,'#54358f');g.addColorStop(1,'#100821');
+      c.fillStyle=g;c.beginPath();c.arc(0,0,r*.82,0,TAU);c.fill();c.shadowBlur=0;
+      c.strokeStyle='#e6d7ff';c.lineWidth=r*.075;c.beginPath();c.arc(0,0,r*.72,0,TAU);c.stroke();
+      // Three crown peaks form a unique silhouette above the dark core.
+      c.fillStyle='#d8c4ff';c.beginPath();c.moveTo(-r*.78,-r*.12);c.lineTo(-r*.62,-r*.92);c.lineTo(-r*.12,-r*.38);c.lineTo(0,-r*1.08);c.lineTo(r*.22,-r*.38);c.lineTo(r*.72,-r*.88);c.lineTo(r*.78,-r*.12);c.closePath();c.fill();
+      c.strokeStyle='#fff';c.lineWidth=r*.045;c.stroke();
+      for(let i=0;i<3;i++){const a=t*.9+i*TAU/3;const x=Math.cos(a)*r*1.02,y=Math.sin(a)*r*1.02;c.fillStyle=i===1?'#fff':'#a98aff';c.beginPath();c.moveTo(x,y-r*.13);c.lineTo(x+r*.11,y);c.lineTo(x,y+r*.13);c.lineTo(x-r*.11,y);c.closePath();c.fill()}
+      c.fillStyle='#100821';c.beginPath();c.arc(0,r*.12,r*.22,0,TAU);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(-r*.06,r*.06,r*.055,0,TAU);c.fill();break;
+    }
+    case 'solarrevenant': {
+      c.rotate(t*.22);const g=c.createRadialGradient(0,0,r*.08,0,0,r);g.addColorStop(0,'#fffbd0');g.addColorStop(.25,'#ffdf73');g.addColorStop(.62,col);g.addColorStop(1,'#8c3108');
+      c.fillStyle=g;c.beginPath();c.arc(0,0,r*.72,0,TAU);c.fill();c.shadowBlur=0;
+      c.strokeStyle='#ffe8a1';c.lineWidth=r*.13;
+      for(let i=0;i<12;i++){const a=i/12*TAU;c.beginPath();c.moveTo(Math.cos(a)*r*.78,Math.sin(a)*r*.78);c.lineTo(Math.cos(a)*r*(i%2?1.02:1.18),Math.sin(a)*r*(i%2?1.02:1.18));c.stroke()}
+      c.strokeStyle='#5d1b12';c.lineWidth=r*.09;c.beginPath();c.arc(0,0,r*.48,0,TAU);c.stroke();
+      c.fillStyle='#1a0710';c.beginPath();c.arc(0,0,r*.27,0,TAU);c.fill();
+      c.fillStyle='#fff1b2';c.beginPath();c.moveTo(0,-r*.2);c.lineTo(r*.18,0);c.lineTo(0,r*.2);c.lineTo(-r*.18,0);c.closePath();c.fill();
+      c.globalAlpha=.8;c.strokeStyle='#fff7cf';c.lineWidth=r*.035;c.beginPath();c.arc(0,0,r*.94,0,TAU);c.stroke();c.globalAlpha=1;break;
     }
     case 'galaxy': {
       const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
