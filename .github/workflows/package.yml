@@ -1,0 +1,62 @@
+name: Build CrazyGames upload package
+
+on:
+  push:
+    branches:
+      - crazygames-package-build
+    paths:
+      - '.github/workflows/package.yml'
+      - 'index.html'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate HTML and inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re
+          p = Path("index.html")
+          data = p.read_text(encoding="utf-8")
+          class Check(HTMLParser):
+              pass
+          Check().feed(data)
+          scripts = re.findall(r'<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)</script\\s*>', data, re.I)
+          if not scripts:
+              raise SystemExit("No inline JavaScript found")
+          Path("/tmp/neon-inline.js").write_text("\\n".join(scripts), encoding="utf-8")
+          print(f"HTML parsed; extracted {len(scripts)} inline script block(s); {len(data)} characters.")
+          PY
+          node --check /tmp/neon-inline.js
+      - name: Verify CrazyGames Data Module integration
+        run: |
+          grep -q 'crazygames-sdk-v3.js' index.html
+          grep -q 'SDK.data.getItem' index.html
+          grep -q 'SDK.data.setItem' index.html
+          grep -q 'loadingStart' index.html
+          grep -q 'loadingStop' index.html
+          grep -q 'gameplayStart' index.html
+          grep -q 'gameplayStop' index.html
+          echo "CrazyGames SDK, Data Module, and lifecycle markers found."
+      - name: Create upload ZIP with index.html at archive root
+        run: |
+          mkdir -p package
+          cp index.html package/index.html
+          cd package
+          zip -9 ../NEON_DASH_CrazyGames_Upload.zip index.html
+          cd ..
+          unzip -l NEON_DASH_CrazyGames_Upload.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEON_DASH_CrazyGames_Upload
+          path: |
+            NEON_DASH_CrazyGames_Upload.zip
+            index.html
+          if-no-files-found: error
+          retention-days: 14
