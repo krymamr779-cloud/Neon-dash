@@ -81,9 +81,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#06061a;font-family:
 .pips i.on{background:#00f5ff;box-shadow:0 0 6px #00f5ff}
 </style></head><body>
 <canvas id="game"></canvas><button id="pb" class="rb" aria-label="Pause">❚❚</button><div id="ui"></div><div id="toasts"></div>
-<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>
 <script>
-// NEON DASH — CrazyGames edition | visual polish + rewarded cosmetic unlocks
+// NEON DASH — Poki edition | KAVRIX STUDIOS
 const $=id=>document.getElementById(id),rand=(a,b)=>a+Math.random()*(b-a),randInt=(a,b)=>Math.floor(rand(a,b+1)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),TAU=6.283;
 
 // ===== SPEED INCREASED =====
@@ -191,77 +191,62 @@ return merged;
 }
 function safeLocalGet(key){try{return localStorage.getItem(key)}catch(e){return null}}
 function load(){return parseSave(safeLocalGet(KEY))}
-function mergeSaveData(primary,legacy){
-const a=parseSave(primary),b=parseSave(legacy),out={...b,...a};
-out.coins=Math.max(Number(a.coins)||0,Number(b.coins)||0);
-out.best=Math.max(Number(a.best)||0,Number(b.best)||0);
-out.played=!!(a.played||b.played);
-out.rewardedNextAt=Math.max(Number(a.rewardedNextAt)||0,Number(b.rewardedNextAt)||0);
-for(const k of ['owned','adOwned','ownedTrails','ownedAuras','ach'])out[k]=[...new Set([...(Array.isArray(a[k])?a[k]:[]),...(Array.isArray(b[k])?b[k]:[])])];
-out.owned=[...new Set([...out.owned,...out.adOwned])];
-out.adProgress={...b.adProgress,...a.adProgress};
-for(const k of Object.keys(out.adProgress))out.adProgress[k]=Math.max(Number(a.adProgress[k])||0,Number(b.adProgress[k])||0);
-out.stats={...b.stats,...a.stats};
-for(const k of new Set([...Object.keys(a.stats||{}),...Object.keys(b.stats||{})]))out.stats[k]=Math.max(Number(a.stats?.[k])||0,Number(b.stats?.[k])||0);
-out.up={...b.up,...a.up};
-for(const k of Object.keys(out.up))out.up[k]=Math.max(Number(a.up[k])||0,Number(b.up[k])||0);
-out.set={...b.set,...a.set};
-if(a.daily&&b.daily&&a.daily.d===b.daily.d){
-out.daily={...b.daily,...a.daily,p:{...(b.daily.p||{}),...(a.daily.p||{})},done:[...new Set([...(b.daily.done||[]),...(a.daily.done||[])])]};
-for(const k of new Set([...Object.keys(a.daily.p||{}),...Object.keys(b.daily.p||{})]))out.daily.p[k]=Math.max(Number(a.daily.p?.[k])||0,Number(b.daily.p?.[k])||0);
-}else if(!a.daily||Number(b.daily?.d)>Number(a.daily?.d))out.daily=b.daily;
-return parseSave(out);
-}
-const MIGRATION_KEY=KEY+'_crazygames_migrated_v1';
-let cgDataReady=false;
+// Poki SDK integration. Poki automatically syncs localStorage saves for signed-in players.
 const persist=()=>{
-const value=JSON.stringify(save);
-if(cgDataReady){try{window.CrazyGames.SDK.data.setItem(KEY,value)}catch(e){console.error('CrazyGames cloud save failed; check the Data Module submission setting.',e)}}
-else{try{localStorage.setItem(KEY,value)}catch(e){console.warn('Local save unavailable.',e)}}
+  try{localStorage.setItem(KEY,JSON.stringify(save))}
+  catch(e){console.warn('Local save unavailable.',e)}
 };
-async function initSaveStorage(){
-const sdk=cg();
-if(!sdk||!sdk.data){save=load();return}
-cgDataReady=true;
-const localRaw=safeLocalGet(KEY);
-try{
-const cloudRaw=sdk.data.getItem(KEY);
-const migrated=sdk.data.getItem(MIGRATION_KEY)==='1';
-if(cloudRaw){
-save=parseSave(cloudRaw);
-if(!migrated&&localRaw){
-const merged=mergeSaveData(save,parseSave(localRaw));
-const mergedRaw=JSON.stringify(merged);
-if(mergedRaw!==JSON.stringify(save))sdk.data.setItem(KEY,mergedRaw);
-save=merged;
+let pokiReady=false,adMute=false,adBusy=false,gameplayActive=false;
+async function pokiInit(){
+  const sdk=window.PokiSDK;
+  if(!sdk){save=load();return}
+  try{await sdk.init();pokiReady=true}
+  catch(e){console.warn('Poki SDK initialization failed; local play remains available.',e)}
 }
-}else if(localRaw&&!migrated){
-save=parseSave(localRaw);
-sdk.data.setItem(KEY,JSON.stringify(save));
-}else{
-save=fresh();
-sdk.data.setItem(KEY,JSON.stringify(save));
+const pStart=()=>{
+  if(gameplayActive)return;
+  try{if(pokiReady&&window.PokiSDK){window.PokiSDK.gameplayStart();gameplayActive=true}}
+  catch(e){console.warn('Poki gameplayStart failed.',e)}
+};
+const pStop=()=>{
+  if(!gameplayActive)return;
+  try{if(pokiReady&&window.PokiSDK)window.PokiSDK.gameplayStop()}
+  catch(e){console.warn('Poki gameplayStop failed.',e)}
+  finally{gameplayActive=false}
+};
+function updateRewardedCooldownUI(){
+  ['buyCosmeticAd','rv','db'].forEach(id=>{
+    const b=$(id);if(!b||b.dataset.loading==='1')return;
+    const ready=b.dataset.readyLabel||({rv:'📺 REVIVE (Ad)',db:'📺 DOUBLE COINS (Ad)',buyCosmeticAd:'📺 WATCH AD'}[id]);
+    b.disabled=adBusy;b.textContent=adBusy?'LOADING AD…':ready;
+  });
 }
-if(!migrated)sdk.data.setItem(MIGRATION_KEY,'1');
-}catch(e){
-save=load();
-console.error('CrazyGames Data Module initialization/migration failed. Check the Progress Save setting in CrazyGames.',e);
+function adAudioStart(){
+  adMute=true;
+  if(ac&&ac.state==='running')ac.suspend().catch(()=>{});
 }
+function adAudioEnd(){
+  adMute=false;
+  if(ac&&(save.set.sfx||save.set.music))ac.resume().catch(()=>{});
 }
-
-let cgReady=false,adMute=false,adBusy=false;
-const REWARDED_COOLDOWN_MS=120000;
-async function crazyInit(){const sdk=window.CrazyGames?.SDK;if(!sdk)return;try{sdk.game.loadingStart();await sdk.init();cgReady=sdk.environment==='crazygames'||sdk.environment==='local';if(!cgReady)console.info('CrazyGames SDK is disabled on this domain; using local save storage.')}catch(e){cgReady=false;console.warn('CrazyGames SDK unavailable; local play remains enabled.',e)}finally{try{sdk.game.loadingStop()}catch(e){}}}
-const cg=()=>cgReady?window.CrazyGames.SDK:null;
-let gameplayActive=false;
-const pStart=()=>{if(gameplayActive)return;try{const sdk=cg();if(sdk){sdk.game.gameplayStart();gameplayActive=true}}catch(e){console.warn('CrazyGames gameplayStart failed.',e)}};
-const pStop=()=>{if(!gameplayActive)return;try{const sdk=cg();if(sdk)sdk.game.gameplayStop()}catch(e){console.warn('CrazyGames gameplayStop failed.',e)}finally{gameplayActive=false}};
-const rewardedLeft=()=>Math.max(0,(Number(save.rewardedNextAt)||0)-Date.now());
-function updateRewardedCooldownUI(){const left=rewardedLeft(),label=left>0?`AVAILABLE IN ${Math.ceil(left/1000)}s`:'';['buyCosmeticAd','rv','db'].forEach(id=>{const b=$(id);if(!b||b.dataset.loading==='1')return;const ready=b.dataset.readyLabel||({rv:'📺 REVIVE (Ad)',db:'📺 DOUBLE COINS (Ad)',buyCosmeticAd:'📺 WATCH AD'}[id]);b.disabled=left>0||adBusy;b.textContent=left>0?label:ready;});}
-function adAudioStart(){adMute=true;if(ac&&ac.state==='running')ac.suspend().catch(()=>{});}
-function adAudioEnd(){adMute=false;if(ac&&(save.set.sfx||save.set.music))ac.resume().catch(()=>{});}
-async function pRewarded(){const sdk=cg();if(!sdk||adBusy||rewardedLeft()>0)return false;adBusy=true;updateRewardedCooldownUI();return await new Promise(resolve=>{let settled=false;const done=v=>{if(settled)return;settled=true;adAudioEnd();adBusy=false;updateRewardedCooldownUI();resolve(v)};try{sdk.ad.requestAd('rewarded',{adStarted:()=>{adAudioStart();save.rewardedNextAt=Date.now()+REWARDED_COOLDOWN_MS;persist();updateRewardedCooldownUI()},adFinished:()=>done(true),adError:()=>done(false)})}catch(e){done(false)}})}
-async function pMidgame(){const sdk=cg();if(!sdk||adBusy)return false;adBusy=true;return await new Promise(resolve=>{let settled=false;const done=v=>{if(settled)return;settled=true;adAudioEnd();adBusy=false;resolve(v)};try{sdk.ad.requestAd('midgame',{adStarted:adAudioStart,adFinished:()=>done(true),adError:()=>done(false)})}catch(e){done(false)}})}
+async function pRewarded(){
+  if(!pokiReady||!window.PokiSDK||adBusy)return false;
+  adBusy=true;updateRewardedCooldownUI();
+  try{
+    const success=await window.PokiSDK.rewardedBreak(adAudioStart);
+    return success===true;
+  }catch(e){console.warn('Poki rewarded ad failed.',e);return false}
+  finally{adAudioEnd();adBusy=false;updateRewardedCooldownUI()}
+}
+async function pMidgame(){
+  if(!pokiReady||!window.PokiSDK||adBusy)return false;
+  adBusy=true;
+  try{
+    await window.PokiSDK.commercialBreak(adAudioStart);
+    return true;
+  }catch(e){console.warn('Poki commercial break failed.',e);return false}
+  finally{adAudioEnd();adBusy=false}
+}
 
 let ac=null,mIdx=0;
 function initAudio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();setInterval(music,170)}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()}
@@ -1139,7 +1124,9 @@ function drawAura(t) { drawAuraAt(ctx, AURAS[save.aura], player.x, player.y, pla
 
 // ---- Boot ----
 addEventListener('load',async()=>{cv=$('game');ctx=cv.getContext('2d');resize();addEventListener('resize',resize);bind();
-player={x:W/2,y:H/2,r:CFG.r,hp:1,max:1,inv:0,sh:0,tr:[],ang:0};await crazyInit();await initSaveStorage();ensureDaily();setInterval(updateRewardedCooldownUI,1000);menu();requestAnimationFrame(loop)});
+player={x:W/2,y:H/2,r:CFG.r,hp:1,max:1,inv:0,sh:0,tr:[],ang:0};await pokiInit();save=load();ensureDaily();
+try{if(pokiReady&&window.PokiSDK)window.PokiSDK.gameLoadingFinished()}catch(e){console.warn('Poki loading event failed.',e)}
+menu();requestAnimationFrame(loop)});
 function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.style.width=W+'px';cv.style.height=H+'px';cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);
 STARS=Array.from({length:Math.round(W*H/9000)+30},()=>({x:rand(0,W),y:rand(0,H),v:rand(8,55),s:rand(.6,2.1),t:rand(0,6)}));
 ORBS=Array.from({length:9},(_,i)=>({a:rand(0,TAU),r:rand(18,60),sp:rand(.1,.35),h:i*40,px:rand(.1,.9),py:rand(.1,.9)}))}
@@ -1320,13 +1307,22 @@ document.querySelectorAll('[data-k]').forEach(x=>x.onclick=()=>{initAudio();save
 if($('rs'))$('rs').onclick=()=>{if(!confirmReset){confirmReset=true;settings(from);return}confirmReset=false;save=fresh();persist();menu()};
 $('bk').onclick=()=>{confirmReset=false;if(from==='pause'){state='paused';pauseScreen()}else menu()}}
 
-async function start(){$('ui').innerHTML='';begin()}
+async function start(){
+  if(save.played)await pMidgame();
+  $('ui').innerHTML='';begin();
+}
 function begin(){$('ui').innerHTML='';pbtn(true);state='playing';pStart();time=0;coinsRun=0;shake=0;flash=0;diff=1;slow=0;mgT=0;combo=0;comboT=0;level=1;banner=2;
 sT=1.4;cT=.3;uT=8;hint=save.played?0:5;run={revived:false,banked:0};P=[];C=[];U=[];PT=[];FT=[];
 player={x:W/2,y:H/2,r:CFG.r,hp:maxHp(),max:maxHp(),inv:0,sh:0,tr:[],ang:0};target.x=W/2;target.y=H/2;save.played=true;addStat('runs');persist();initAudio();sStart()}
 function pauseScreen(){scr(`<div class="h">⏸ PAUSED</div><button class="btn" id="r">▶ RESUME</button><button class="btn s" id="st">⚙️ SETTINGS</button><button class="btn s" id="q">END RUN</button>`);
 $('r').onclick=pause;$('st').onclick=()=>settings('pause');$('q').onclick=()=>{$('ui').innerHTML='';state='playing';over()}}
-function pause(){if(state==='playing'){state='paused';pStop();pauseScreen()}else if(state==='paused'){state='playing';pStart();$('ui').innerHTML=''}}
+async function pause(){
+  if(state==='playing'){state='paused';pStop();pauseScreen()}
+  else if(state==='paused'&&!adBusy){
+    await pMidgame();
+    state='playing';pStart();$('ui').innerHTML='';
+  }
+}
 function over(){if(state==='dead')return;state='dead';pStop();pbtn(false);const fs=liveScore(),nb=fs>save.best;if(nb)save.best=fs;
 save.coins+=coinsRun;run.banked+=coinsRun;addStat('bestTime',Math.floor(time),true);addStat('bestScore',fs,true);persist();shake=14;flash=.6;sHit();burst(player.x,player.y,SK().c,40,320);setTimeout(()=>overScreen(fs,coinsRun,nb),450)}
 function overScreen(fs,earned,nb){let dbl=false;scr(`<div style="font-size:56px">💥</div><div class="h">GAME OVER</div>
@@ -1336,7 +1332,7 @@ const rv=$('rv');if(rv){rv.dataset.readyLabel='📺 REVIVE (Ad)';rv.onclick=asyn
 run.revived=true;save.coins-=run.banked;run.banked=0;persist();player.hp=1;player.inv=2.5;player.sh=3;P=[];flash=.4;$('ui').innerHTML='';pbtn(true);state='playing';pStart();sShield()}}
 const db=$('db');if(db){db.dataset.readyLabel='📺 DOUBLE COINS (Ad)';db.onclick=async()=>{if(dbl||rewardedLeft()>0||adBusy)return;db.dataset.loading='1';db.disabled=true;db.textContent='LOADING AD…';if(await pRewarded()){delete db.dataset.loading;dbl=true;save.coins+=earned;run.banked+=earned;persist();db.textContent='✅ DOUBLED';db.disabled=true;sCoin(4)}else{delete db.dataset.loading;updateRewardedCooldownUI();toast('Ad unavailable. Try again later.')}}}
 updateRewardedCooldownUI();
-$('ag').onclick=async()=>{const b=$('ag');b.disabled=true;b.textContent='LOADING…';await pMidgame();start()};$('mn').onclick=menu}
+$('ag').onclick=()=>start();$('mn').onclick=menu}
 
 const ENEMY={orb:'255,51,102',dart:'255,150,40',big:'170,90,255',homing:'255,230,60'},PUP={sh:{c:'0,255,136',e:'🛡'},sl:{c:'102,170,255',e:'⏳'},bm:{c:'255,120,60',e:'💣'},mg:{c:'255,220,80',e:'🧲'}};
 function spawnEnemy(){const pad=60,e=[];if(player.y>200)e.push(0);if(player.x<W-200)e.push(1);if(player.y<H-200)e.push(2);if(player.x>200)e.push(3);if(!e.length)e.push(randInt(0,3));
