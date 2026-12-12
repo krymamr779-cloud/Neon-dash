@@ -1,0 +1,65 @@
+name: Build NEON DASH Poki Edition
+
+on:
+  push:
+    branches:
+      - poki-edition
+    paths:
+      - "index.html"
+      - ".github/workflows/poki-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Poki edition
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate HTML and SDK integration
+        shell: bash
+        run: |
+          test -f index.html
+          grep -q 'https://game-cdn.poki.com/scripts/v2/poki-sdk.js' index.html
+          grep -q 'PokiSDK.rewardedBreak' index.html
+          grep -q 'PokiSDK.commercialBreak' index.html
+          grep -q 'PokiSDK.gameLoadingFinished' index.html
+          if grep -qi 'crazygames' index.html; then
+            echo "Unexpected CrazyGames integration found in Poki build"
+            exit 1
+          fi
+          node - <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          if (!scripts.length) throw new Error('No inline game script found');
+          for (const script of scripts) new Function(script[1]);
+          console.log('Inline JavaScript syntax passed');
+          const opens = (html.match(/<script(?:\\s|>)/g) || []).length;
+          const closes = (html.match(/<\\/script>/g) || []).length;
+          if (opens !== closes) throw new Error('Script tag count mismatch');
+          console.log('Script tag count passed');
+          NODE
+
+      - name: Package upload folder
+        run: |
+          mkdir -p dist
+          cp index.html dist/index.html
+          cd dist
+          zip -9 NEON_DASH_POKI.zip index.html
+
+      - name: Upload Poki build
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEON_DASH_POKI
+          path: dist/NEON_DASH_POKI.zip
+          if-no-files-found: error
+          retention-days: 14
