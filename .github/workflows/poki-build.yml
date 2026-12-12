@@ -39,12 +39,12 @@ jobs:
           node - <<'NODE'
           const fs = require('fs');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          const scripts = [...html.matchAll(/<script>([\s\\S]*?)<\/script>/g)];
           if (!scripts.length) throw new Error('No inline game script found');
           for (const script of scripts) new Function(script[1]);
           console.log('Inline JavaScript syntax passed');
-          const opens = (html.match(/<script(?:\\s|>)/g) || []).length;
-          const closes = (html.match(/<\\/script>/g) || []).length;
+          const opens = (html.match(/<script(?:\s|>)/g) || []).length;
+          const closes = (html.match(/<\/script>/g) || []).length;
           if (opens !== closes) throw new Error('Script tag count mismatch');
           console.log('Script tag count passed');
           NODE
